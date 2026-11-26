@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import time
+from datetime import date
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -17,7 +18,9 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"src"))
 from financial_intelligence_agent.live.catalog_index import get_connection,put_entry,seed
+from financial_intelligence_agent.engine.operators import Point,Series
 from financial_intelligence_agent.live.providers import Descriptor
+from financial_intelligence_agent.live.workspaces import export_workspace
 
 PORT=8597
 TEST_NAME="REALLYLONG Securities and Federal Reserve Economic Time Series Metadata "*12
@@ -68,8 +71,7 @@ def main():
                 # Streamlit commits text_input only on Enter/blur. Wait for
                 # that rerun to complete BEFORE opening the transient dropdown.
                 search.press("Enter")
-                series=page.locator('[data-testid="stSelectbox"]').filter(
-                    has=page.get_by_text("Series",exact=True))
+                series=page.locator(".st-key-fred_series_item")
                 series.locator("input").wait_for(timeout=20000)
                 page.wait_for_function("""() => Array.from(document.querySelectorAll(
                     '[data-testid="stSelectbox"]')).some(el =>
@@ -179,25 +181,23 @@ def main():
                 # Exercise the shared event handler in Data transformations,
                 # where options represent workspace datasets rather than
                 # FRED/NY Fed publisher catalog records.
-                page.get_by_text("Live Data Studio",exact=True).first.click()
-                page.get_by_role("tab",name="FFIEC / CSV upload",exact=True).click()
-                uploader=page.locator('[data-testid="stFileUploader"] input[type="file"]').first
-                uploader.set_input_files({
-                    "name":"local-fixture.csv","mimeType":"text/csv",
-                    "buffer":b"observation_date,value\n2026-05-01,1000.0\n2026-10-01,1.0\n2026-10-02,1.2\n"
-                })
-                key="REALLYLONGTRANSFORMDATASET_"+("X"*47)
-                series_key=page.get_by_role("textbox",name="Series key")
-                series_key.fill(key)
-                series_key.press("Enter")
-                page.get_by_role("button",name="Validate & add to workspace").click()
                 page.get_by_text("Data transformations",exact=True).first.click()
+                page.get_by_text("Manage working datasets and saved workspaces",exact=True).click()
+                key=TEST_ID
+                series=Series(key,"FRED","percent","daily",(Point(date(2026,10,1),1),))
+                descriptor=Descriptor(key,TEST_NAME,"FRED","percent","daily","Test",
+                                      "https://fred.stlouisfed.org/series/LONG_SERIES")
+                archive=export_workspace({key:{"series":series,"descriptor":descriptor}})
+                uploader=page.locator('.st-key-restore_research_workspace input[type="file"]')
+                uploader.set_input_files({"name":"workspace.json","mimeType":"application/json",
+                                          "buffer":archive})
+                page.get_by_role("button",name="Restore verified workspace").click()
                 operand=page.locator('[data-testid="stSelectbox"]').filter(
                     has=page.get_by_text("2 · First dataset",exact=True))
                 operand.locator("input").wait_for(timeout=15000)
                 operand.locator("input").click()
                 transform_option=page.locator('[role="listbox"] [role="option"]').filter(
-                    has_text="REALLYLONGTRANSFORMDATASET").first
+                    has_text=TEST_NAME.strip()).first
                 transform_option.wait_for(timeout=15000)
                 transform_option.hover()
                 operand_label=transform_option.locator("[data-item-hl]")

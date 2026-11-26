@@ -1,7 +1,6 @@
 # Release-first FRED and dataset-first NY Fed discovery
 
-The Live Data Studio now has separate FRED and NY Fed tabs. FDIC, Databricks
-Gold, FFIEC and CSV import remain in adjacent tabs.
+Live Data Studio has two source tabs, FRED and NY Fed.
 
 ## FRED metadata discovery
 

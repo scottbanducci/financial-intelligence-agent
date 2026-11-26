@@ -1,6 +1,6 @@
 """Provider-independent, deterministic time-series operator library.
 
-The data contract does not know FRED, FFIEC, NYFed, pandas or Spark.
+The data contract is independent of source providers and dataframe libraries.
 Observation date is NOT publication date. Point-in-time queries fail closed
 when availability metadata is absent, avoiding invented historical knowledge.
 No eval, dynamic Python, arbitrary SQL or forward fills.

@@ -10,7 +10,6 @@ from datetime import date,timedelta
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from financial_intelligence_agent.live.providers import ny_rate,dealer_catalog,dealer
-from financial_intelligence_agent.live.fdic import bank_financial
 from financial_intelligence_agent.engine.adapters import fetch_json
 
 def check(name,fn):
@@ -35,9 +34,6 @@ def main():
         check("NY Fed repo operations JSON explorer",lambda: probe_repo_shape()),
         check("NY Fed real dealer time series",lambda:{"count":len(dealer("PDPOSGST-TOT",
                     (today-timedelta(days=365)).isoformat(),end).series.points)}),
-        check("FDIC bank financials",lambda:
-            {"count":len(bank_financial(14,"ASSET",
-                            (today-timedelta(days=550)).isoformat(),end).series.points)}),
     ]
     print(json.dumps({"probes":checks},indent=2))
     return 0 if all(x["ok"] for x in checks) else 1

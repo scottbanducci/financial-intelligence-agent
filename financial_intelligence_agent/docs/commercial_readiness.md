@@ -13,12 +13,8 @@ images, and monitor indicators with safe LLM-driven analytical planning.
 | NY Fed funding rates | Live verified | SOFR API returned 8 observations in CI |
 | NY Fed broker dealers | Live verified for sample | Publisher catalog returned 1,539 entries and actual Treasury-position series returned 51 observations |
 | All New York Fed Markets APIs | Not complete | Endpoint schema mapping for other product families remains |
-| FDIC bank-level data | Live verified sample | Actual bank financial API returned 3 observations; matches by FDIC certificate |
-| FFIEC | Partial | Downloaded bulk tabular parser and FDIC-derived data; automated CDR extraction absent |
-| Databricks Gold | Implemented adapter | Read-only H4.1, H8 and rates query contract; no actual workspace query yet |
 | Analytical operators | 48 implemented | Typed, unit-aware, date-aligned, safe bounded DAG |
 | ML library | 24 registered | Purged chronological evaluation and baselines; empirical predictive benefit unproven |
-| Bank contraction breadth | Implemented | Matched FDIC certificates, attrition and merger bias disclosed |
 | Vintage-correct multisource backtests | Incomplete | Publication-time data unavailable for some source families |
 
 ## Analyst UX review
@@ -48,7 +44,7 @@ P0 blockers prior to charging users:
 9. No known, measured monthly cost for an always-on hosted public product.
 
 Recommended constrained pilot: authenticated, read-only data/chart research on
-FRED/NYFed/FDIC plus governed Gold, with all exports, strict quotas, sourcing
+FRED and NY Fed data, with all exports, strict quotas, sourcing
 caveats and a small beta cohort. Do not sell model forecasting accuracy.
 
 ## Final architecture and correctness review
@@ -56,8 +52,6 @@ caveats and a small beta cohort. Do not sell model forecasting accuracy.
 - Source adapters do network calls only on deliberate user actions or explicit
   refresh jobs; LLM plans cannot generate arbitrary SQL/network destinations.
 - Calculations require compatible units and align dates exactly. No silent fill.
-- FDIC company-level breadth uses a matched bank denominator, not aggregate
-  loan-category counts. Mergers and survivor bias are disclosed.
 - Published snapshots are checked and pointers are atomically advanced only
   after full content retrieval. No application serving switch has been deployed.
 - PNG/SVG figure and CSV include source axis labels. Research ZIP and chart
@@ -89,7 +83,6 @@ External public CI probes verified:
 - One Treasury primary-dealer historical series: 51 observations.
 - NY Fed repo results search: 63 operation records during a 30-day window;
   expected repo.operations array and totalAmtAccepted/operationType fields.
-- FDIC institution-level financial history: 3 quarterly observations.
 
 These probes establish specific *sample requests only*; they do not guarantee
 every catalog ID, legal right of redistribution or complete historic coverage.

@@ -2,13 +2,9 @@
 
 No provider-specific behavior leaks into the mathematical operator registry.
 Network fetching is intentionally separate from parsing and disabled by default.
-For FFIEC, this reads *already downloaded* tab-delimited public Call Reports:
-the government bulk download workflow is not an unauthenticated JSON API.
 """
 from __future__ import annotations
 
-import csv
-import io
 import json
 import re
 from datetime import date
@@ -47,27 +43,6 @@ def _extract(rows: Iterable[Mapping[str,Any]], *, key: str, source: str, unit: s
         revision = row.get(revision_field,0) if revision_field else 0
         points.append(Point(day(row[date_field]),dec(row[value_field]),day(raw) if raw else None,int(revision)))
     return Series(key,source,unit,frequency,tuple(points),convention)
-
-
-class CsvSeriesAdapter:
-    def __init__(self, *, key: str, source: str, unit: str, frequency: str,
-                 date_field: str, value_field: str, available_field: str | None = None,
-                 delimiter: str = ","):
-        if delimiter not in {",","\t",";"}:
-            raise ValueError("Unsupported delimiter")
-        self.mapping = dict(key=key,source=source,unit=unit,frequency=frequency,
-                            date_field=date_field,value_field=value_field,available_field=available_field)
-        self.delimiter = delimiter
-
-    def parse(self,payload: str | bytes) -> Series:
-        text = payload.decode("utf-8-sig") if isinstance(payload,bytes) else payload
-        reader = csv.DictReader(io.StringIO(text,newline=""), delimiter=self.delimiter)
-        if reader.fieldnames is None or len(reader.fieldnames)!=len(set(reader.fieldnames)):
-            raise ValueError("Missing or duplicated CSV header")
-        rows = list(reader)
-        if any(None in row for row in rows):
-            raise ValueError("Malformed delimited record")
-        return _extract(rows,**self.mapping)
 
 
 class FredAdapter:
@@ -125,36 +100,6 @@ class NYFedAdapter:
         if not isinstance(block,list) or any(not isinstance(x,dict) for x in block):
             raise ValueError("Expected mapped NY Fed records list")
         return _extract(block,**self.mapping)
-
-
-class FFIECAdapter:
-    """Parse one institution/line item from supplied FFIEC bulk tabular download.
-
-    Report field codes and reporting period must be specified from the actual
-    FFIEC file metadata; bank-level values are never silently aggregated.
-    """
-    def __init__(self, *, field: str, institution_field: str, institution_id: str,
-                 date_field: str, unit: str, frequency: str = "quarterly"):
-        self.field=_field(field)
-        self.institution_field=_field(institution_field)
-        self.institution_id=str(institution_id)
-        self.date_field=_field(date_field)
-        self.unit=unit; self.frequency=frequency
-
-    def parse(self,payload: str | bytes) -> Series:
-        text=payload.decode("utf-8-sig") if isinstance(payload,bytes) else payload
-        reader=csv.DictReader(io.StringIO(text,newline=""),delimiter="\t")
-        if not reader.fieldnames or len(set(reader.fieldnames))!=len(reader.fieldnames):
-            raise ValueError("Invalid FFIEC bulk header")
-        required={self.field,self.date_field,self.institution_field}
-        if required-set(reader.fieldnames):
-            raise ValueError("FFIEC column mapping not present")
-        rows=[row for row in reader if row[self.institution_field]==self.institution_id]
-        if not rows:
-            raise ValueError("No rows for specified institution")
-        return _extract(rows,key="FFIEC."+self.field,source="FFIEC",unit=self.unit,
-                        frequency=self.frequency,date_field=self.date_field,
-                        value_field=self.field,convention="report_period_end")
 
 
 def fetch_json(url: str, *, allowed_hostname: str, timeout_seconds: float = 10.0,

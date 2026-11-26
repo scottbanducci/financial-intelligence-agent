@@ -1,16 +1,14 @@
-"""Stateful analyst Chart Studio: live series, bank filings, operators and exports.
+"""Stateful analyst Chart Studio: live series, operators and exports.
 
 Network calls happen only on explicit actions. Streamlit session_state isolates
 browser sessions (but is not a multi-tenant account or durable workspace).
 """
 from __future__ import annotations
 import json
-import os
 import re
 from contextlib import closing
 from dataclasses import replace
 from datetime import date,timedelta,datetime,timezone
-from pathlib import Path
 import pandas as pd
 import streamlit as st
 
@@ -20,9 +18,6 @@ from financial_intelligence_agent.live.nyfed_datasets import fetch_dataset,BY_ID
 from financial_intelligence_agent.live.chart_controls import window_controls,period_controls,_browser_today
 from financial_intelligence_agent.live.fred_fallback import fetch_with_full_history_fallback
 from financial_intelligence_agent.live.date_ranges import Coverage,extend
-from financial_intelligence_agent.live.panels import fetch_bank_panel,contraction_breadth
-from financial_intelligence_agent.live.databricks_gold import read_gold,descriptors as gold_descriptors
-from financial_intelligence_agent.live.fdic import bank_financial,FIELDS
 from financial_intelligence_agent.live.providers import fetch_series,fred_history_start,Descriptor
 from financial_intelligence_agent.live.workspaces import export_workspace,import_workspace
 from financial_intelligence_agent.live.charts import (
@@ -30,7 +25,6 @@ from financial_intelligence_agent.live.charts import (
 from financial_intelligence_agent.engine.operators import Series,execute,OPERATOR_SPECS
 from financial_intelligence_agent.engine.alerts import Rule,evaluate,COMPARES
 from financial_intelligence_agent.engine.normalization import convert_units,resample,align_date_convention,UNITS,ORDER,AGGREGATIONS
-from financial_intelligence_agent.engine.adapters import CsvSeriesAdapter,FFIECAdapter
 from financial_intelligence_agent.agent.operator_planner import AnalyticalService
 
 @st.cache_data(ttl=900,max_entries=80,show_spinner=False)
@@ -48,7 +42,7 @@ def _state():
 
 def _entry_desc(key:str,series:Series)->Descriptor:
     return Descriptor(key,key,series.source,series.unit,series.frequency,
-                      "Uploaded or calculated series","User session",series.convention)
+                      "Calculated series","User session",series.convention)
 
 def _add(key:str,series:Series,descriptor:Descriptor,retrieved:str="",warnings:str=""):
     if len(_state())>=80 and key not in _state():
@@ -676,128 +670,13 @@ def _load_nyfed():
                        "separately to preserve their different units.")
 
 
-def _load_fdic():
-    st.markdown("#### FDIC bank-by-bank financial reports")
-    st.caption("Quarterly institution financials from the FDIC BankFind API, including Call Report-derived measures. These are NOT raw FFIEC CDR archives.")
-    col1,col2=st.columns(2)
-    cert=col1.number_input("FDIC certificate",min_value=1,max_value=999999,value=14,step=1)
-    from_ = col2.date_input("From quarter",date(2022,1,1),key="fdic_begin")
-    name=st.selectbox("Financial metric",list(FIELDS),
-                      format_func=lambda v:FIELDS[v]+" ("+v+")")
-    custom=st.text_input("Or enter another FDIC field code",placeholder="e.g. NETINC")
-    code=custom.strip().upper() or name
-    if st.button("Fetch FDIC quarterly bank history",key="load_fdic"):
-        try:
-            result=bank_financial(int(cert),code,from_.isoformat(),date.today().isoformat())
-            _add(result.descriptor.id,result.series,result.descriptor,
-                 result.retrieved_at,result.warning)
-            st.success("Loaded "+str(len(result.series.points))+" quarterly observations")
-        except Exception as exc:
-            st.error("FDIC query rejected: "+str(exc))
-    st.caption("Bank metrics can use different accounting units. Verify unit definitions from FDIC before comparing or transforming.")
-
-def _load_gold():
-    st.markdown("#### Governed Databricks Gold tables")
-    st.caption("Read-only queries against existing H.4.1, H.8 and funding-rate Gold tables. No generated SQL is accepted.")
-    catalog=os.getenv("DATABRICKS_CATALOG","fed_monitor")
-    http_path=os.getenv("DATABRICKS_HTTP_PATH","")
-    if not http_path:
-        st.warning("Set DATABRICKS_HTTP_PATH and DATABRICKS_CATALOG in App environment; SQL warehouse compute is billable.")
-        return
-    try: descriptions=gold_descriptors(catalog)
-    except ValueError as exc:st.error(str(exc));return
-    chosen=st.selectbox("Gold metric",descriptions,format_func=lambda d:d.category+" · "+d.label)
-    c1,c2=st.columns(2)
-    a=c1.date_input("Gold from",date.today()-timedelta(days=365*3),key="gold_begin")
-    b=c2.date_input("Gold through",date.today(),key="gold_end")
-    if st.button("Query governed Gold (read only)"):
-        try:
-            _,table,field=chosen.id.split(":")
-            with st.spinner("Reading Databricks warehouse"):
-                result=read_gold(table,field,a.isoformat(),b.isoformat(),catalog=catalog)
-            _add(chosen.id,result.series,result.descriptor,result.retrieved_at,result.warning)
-            st.success("Loaded "+str(len(result.series.points))+" Gold observations")
-        except Exception as exc:st.error("Gold query unavailable: "+str(exc))
-
-def _load_breadth():
-    st.markdown("#### Institutional loan contraction breadth")
-    st.caption("Download matched institution quarterly financials and calculate the fraction of banks with YoY declines. This is a true cross-bank measure, not category breadth.")
-    field=st.selectbox("Bank metric",["LNLSGR","DEP","ASSET","LNLSNET","NETINC"],
-                      format_func=lambda code:FIELDS.get(code,code),key="panel_field")
-    years=st.slider("Quarterly lookback (years)",2,5,2,key="panel_years")
-    if st.button("Fetch population and calculate breadth",key="fetch_breadth"):
-        try:
-            with st.spinner("Paging FDIC bank-level reports; this may require many requests"):
-                panel=fetch_bank_panel(field,(date.today()-timedelta(days=365*years)).isoformat(),
-                                         date.today().isoformat())
-                report=contraction_breadth(panel)
-            series=report["series"]
-            key="FDIC_BREADTH_"+field
-            series=replace(series,key=key)
-            _add(key,series,_entry_desc(key,series),
-                 datetime.now(timezone.utc).isoformat(),
-                 "Panel derived from "+str(len(panel.records))+" bank-quarter rows; "
-                 "not point-in-time vintage verified.")
-            st.success("Computed bank contraction breadth by quarter")
-            st.dataframe(pd.DataFrame(report["table"]),hide_index=True,use_container_width=True)
-            for limitation in report["limitations"]:st.caption(limitation)
-        except Exception as exc:st.error("Panel analysis unavailable: "+str(exc))
-
-
-
-def _load_upload():
-    st.markdown("#### Import tabular research data")
-    kind=st.radio("Data type",["General CSV","FFIEC bank Call Report (tab-delimited)"],horizontal=True)
-    file=st.file_uploader("Upload CSV or tab-delimited text (max 10 MB)",type=["csv","tsv","txt"],key="series_upload")
-    if file is None:return
-    if file.size>10_000_000:
-        st.error("10 MB upload cap; narrow your bulk extract")
-        return
-    sep="\t" if kind.startswith("FFIEC") else st.selectbox("Delimiter",[",","\t",";"])
-    try:
-        raw=file.getvalue()
-        preview=pd.read_csv(__import__("io").BytesIO(raw),sep=sep,nrows=10)
-    except Exception as exc:
-        st.error("Cannot parse header/preview: "+str(exc));return
-    if len(preview.columns)<2:st.error("Two or more columns required");return
-    st.dataframe(preview.head(),use_container_width=True,hide_index=True)
-    cols=list(preview.columns)
-    c1,c2,c3=st.columns(3)
-    date_field=c1.selectbox("Date column",cols)
-    value_field=c2.selectbox("Value column",cols,index=min(1,len(cols)-1))
-    unit=c3.text_input("Unit / denomination","USD thousands" if kind.startswith("FFIEC") else "source-native")
-    frequency=st.selectbox("Observation frequency",["daily","weekly","monthly","quarterly","annual","irregular"])
-    name=st.text_input("Series key","uploaded_series")
-    if kind.startswith("FFIEC"):
-        inst_field=st.selectbox("Institution identifier column",cols)
-        inst_id=st.text_input("Exact institution identifier",placeholder="RSSD or bank identifier from file")
-    if st.button("Validate & add to workspace",key="import_series"):
-        try:
-            safe=re.sub(r"[^A-Za-z0-9_.:-]","_",name)[:75]
-            if not safe or not safe[0].isalpha():
-                raise ValueError("Series key must start with a letter")
-            if kind.startswith("FFIEC"):
-                if not inst_id.strip():raise ValueError("Institution ID required")
-                source=FFIECAdapter(field=value_field,institution_field=inst_field,
-                    institution_id=inst_id,date_field=date_field,unit=unit,
-                    frequency=frequency).parse(raw)
-            else:
-                source=CsvSeriesAdapter(key=safe,source="UPLOAD",unit=unit,frequency=frequency,
-                    date_field=date_field,value_field=value_field,delimiter=sep).parse(raw)
-            source=replace(source,key=safe,source="FFIEC" if kind.startswith("FFIEC") else "UPLOAD")
-            _add(safe,source,_entry_desc(safe,source),
-                 datetime.now(timezone.utc).isoformat(),
-                 "User-supplied data: source provenance/units not independently verified.")
-            st.success("Loaded "+str(len(source.points))+" records")
-        except Exception as exc:st.error("Import rejected: "+str(exc))
-
 def _operators():
     """Operator-first interface, with controls determined by the selected arity."""
     ws=_state()
     st.markdown("### Apply an operator")
     st.caption("Choose an operation, then the dataset for each input. Results are saved for charting and reuse.")
     if not ws:
-        st.info("No datasets loaded yet. Visit Live Data Studio and load a FRED, NY Fed, FDIC or uploaded series.")
+        st.info("No datasets loaded yet. Visit Live Data Studio and load a FRED or NY Fed series.")
         return
     operator=st.selectbox("1 · Operator",sorted(OPERATOR_SPECS),
                           key="series_operation",
@@ -965,7 +844,7 @@ def _workspace_management():
 def _chart_builder():
     ws=_state()
     if not ws:
-        st.info("Fetch or import one or more series to unlock chart building and exports.")
+        st.info("Load a series in Live Data Studio or restore a saved workspace to build charts and export data.")
         return
     st.markdown("### Chart designer")
     selected=st.multiselect("Datasets",list(ws),default=list(ws)[:min(2,len(ws))],
@@ -1021,15 +900,9 @@ def render():
     st.title("Live Data Studio")
     st.write("Discover and retrieve publisher data. Preview the results and export research-ready source charts.")
     st.caption("Live requests are on demand; observation dates and revisions are not a real-time market feed.")
-    fred_tab,ny_tab,fdic_tab,breadth_tab,gold_tab,upload_tab=st.tabs(
-        ["FRED","NY Fed","FDIC bank financials","Bank contraction breadth",
-         "Databricks Gold","FFIEC / CSV upload"])
+    fred_tab,ny_tab=st.tabs(["FRED","NY Fed"])
     with fred_tab:_load_fred()
     with ny_tab:_load_nyfed()
-    with fdic_tab:_load_fdic()
-    with breadth_tab:_load_breadth()
-    with gold_tab:_load_gold()
-    with upload_tab:_load_upload()
     count=len(_state())
     if count:
         st.caption(f"{count} datasets ready for analysis. Select **Data transformations** in the sidebar to apply operators, build comparison charts and manage the workspace.")

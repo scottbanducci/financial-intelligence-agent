@@ -9,10 +9,8 @@ From the financial_intelligence_agent directory:
     export FRED_API_KEY=YOUR_OWN_KEY
     streamlit run app.py
 
-Get FRED keys directly from the source provider, store in a secrets manager,
-not a Git commit. Per-user keys can alternatively be entered temporarily
-in Live Data Studio. The public NY Fed Markets and FDIC APIs used here
-normally do not require authentication. Terms still apply.
+Set FRED_API_KEY in the server environment or a local untracked .env file.
+The public NY Fed Markets API used here normally requires no authentication.
 
 External live smoke:
     python scripts/probe_public_apis.py
@@ -26,13 +24,12 @@ source files or Docker layers. For production use hosted secrets and TLS.
 
 ## Databricks App
 The existing repo contains app.py, app.yaml, requirements.txt and asset bundle.
-Provision an isolated Databricks App service principal and workspace deployment;
-grant only read-only Gold access plus CAN USE on a dedicated SQL warehouse.
-Server environment: DATABRICKS_CATALOG, DATABRICKS_HTTP_PATH, and secret-backed
-FRED_API_KEY. Confirm the deployment syntax against the installed Databricks CLI.
+Provision an isolated Databricks App service principal and workspace deployment.
+Configure a secret-backed FRED_API_KEY for FRED requests. Confirm the deployment
+syntax against the installed Databricks CLI.
 https://docs.databricks.com/aws/en/dev-tools/databricks-apps/tutorial-streamlit
 
-Databricks app and SQL warehouse can incur compute charges; measure them.
+Databricks App hosting can incur compute charges.
 No asset bundle deploy, bind, or production schedule was executed here.
 
 ## Scheduled ingestion
@@ -41,7 +38,7 @@ A manual or externally schedulable atomic snapshot publisher exists:
 
 Volume must be durable and readable by the app identity. Publication of
 LATEST.json occurs only after all fetches and manifest checks pass.
-The app currently uses live on-demand API/SQL calls, not this new snapshot
+The app currently uses live on-demand API calls, not this new snapshot
 serving layer. Schedule and storage access must be configured externally,
 and hourly/day refresh cadence selected per data provider.
 

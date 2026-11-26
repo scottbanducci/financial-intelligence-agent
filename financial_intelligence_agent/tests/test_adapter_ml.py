@@ -6,7 +6,7 @@ from datetime import date,timedelta
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"src"))
 from financial_intelligence_agent.engine.operators import Point,Series
-from financial_intelligence_agent.engine.adapters import FredAdapter,NYFedAdapter,FFIECAdapter,CsvSeriesAdapter,fetch_json
+from financial_intelligence_agent.engine.adapters import FredAdapter,NYFedAdapter,fetch_json
 from financial_intelligence_agent.engine.ml import ALGORITHMS,make_supervised,walk_forward
 
 class TestAdaptersAndML(unittest.TestCase):
@@ -17,19 +17,11 @@ class TestAdaptersAndML(unittest.TestCase):
         self.assertEqual(s.select("2026-01-05").points[0].value,Decimal('3.5'))
         self.assertEqual(s.select("2026-01-12").points[0].value,Decimal('3.55'))
         self.assertEqual(s.convention,"FRED_realtime_vintage")
-    def test_provider_independent(self):
+    def test_nyfed_mapping(self):
         ny=NYFedAdapter(key="repo",unit="percent",frequency="daily",records_path=("data","rates"),
                         date_field="date",value_field="rate")
         parsed=ny.parse({"data":{"rates":[{"date":"2026-01-01","rate":"3.85"}]}})
         self.assertEqual(parsed.points[0].value,Decimal('3.85'))
-        ff=FFIECAdapter(field="RCON0010",institution_field="IDRSSD",institution_id="42",
-                        date_field="report_date",unit="USD_thousands")
-        bank=ff.parse("IDRSSD\treport_date\tRCON0010\n42\t2026-03-31\t100\n43\t2026-03-31\t999\n")
-        self.assertEqual(len(bank.points),1)
-        self.assertEqual(bank.points[0].value,100)
-        csv=CsvSeriesAdapter(key="A",source="EXTERNAL",unit="USD",frequency="monthly",
-                            date_field="date",value_field="value")
-        self.assertEqual(csv.parse("date,value\n2026-01-01,3\n").points[0].value,3)
     def test_ssrf_guard(self):
         with self.assertRaisesRegex(ValueError,"Blocked"):
             fetch_json("http://localhost/secret",allowed_hostname="api.stlouisfed.org")

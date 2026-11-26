@@ -108,7 +108,7 @@ st.sidebar.caption("ANALYST RESEARCH / DATA EXPLORATION")
 page=st.sidebar.radio("Workspace",["Live Data Studio","Data transformations","Command center","Funding desk","Operator lab","Model lab","Analyst agent","Data catalog"])
 st.sidebar.divider()
 if page in ("Live Data Studio","Data transformations"):
-    st.sidebar.success("LIVE RESEARCH WORKSPACE\n\nFRED · NY Fed · FDIC · Databricks Gold, where configured.")
+    st.sidebar.success("LIVE RESEARCH WORKSPACE\n\nFRED · NY Fed")
 else:
     st.sidebar.warning("HISTORICAL REFERENCE FIXTURE\n\nOct 2026 snapshot; not live.")
 st.sidebar.caption(f'{len(OPERATOR_SPECS)} deterministic operators · {len(ALGORITHMS)} registered ML algorithms')
@@ -285,7 +285,6 @@ else:
     from contextlib import closing
     from financial_intelligence_agent.live.catalog_index import (
         get_connection, search as browse_index, status as index_status, release_list)
-    from financial_intelligence_agent.live.databricks_gold import descriptors as gold_catalog
     header("07 / Data inventory","Publisher catalog and provenance",
            "Search the same release-driven FRED and curated NY Fed metadata index used by Live Data Studio.")
     with closing(get_connection()) as db:
@@ -321,15 +320,6 @@ else:
                 ["id","name","status","offset","series"],height=300,max_rows=500)
     st.caption("Primary Dealer keyids represent individual publisher time series. "+
        "Other NY Fed entries represent defined daily datasets, not arbitrary API endpoints.")
-    try:
-        st.markdown("#### Existing Databricks Gold metrics")
-        gold=gold_catalog(os.getenv("DATABRICKS_CATALOG","fed_monitor"))
-        render_dataset_table([{
-            "Metric":d.id,"Unit":d.unit,"Frequency":d.frequency,
-            "Gold table":d.source_url} for d in gold],
-            ["Metric","Unit","Frequency","Gold table"],height=300,max_rows=150)
-    except ValueError:
-        st.warning("Invalid Gold catalog configuration.")
     st.subheader("Historical demonstration fixture freshness")
     fresh=engine.invoke("get_data_freshness")
     st.dataframe(pd.DataFrame([{"Fixture":key,**val} for key,val in fresh["sources"].items()]),

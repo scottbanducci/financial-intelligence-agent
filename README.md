@@ -29,15 +29,11 @@ currency, with original records and CSV downloads shown underneath.
 Reference rates show rate line(s) and volume bars with a second axis.
 Plotly legends toggle individual traces.
 
-**Other tabs:** FDIC bank-level financials, bank contraction breadth,
-read-only Databricks Gold, and manually uploaded FFIEC/CSV files.
-
 ## Workspaces: discover first, transform second
 
-**Live Data Studio** is now a focused source browser: FRED, NY Fed, FDIC,
-Databricks Gold and FFIEC/CSV retrieval; an automatically scaled Y axis for
-FRED (and primary-dealer) line previews; source observation tables; and
-publication-ready CSV, PNG, SVG, provenance JSON, ZIP and recipe exports.
+**Live Data Studio** retrieves FRED and NY Fed data, displays source observations,
+and automatically scales the Y axis for FRED and primary-dealer line previews.
+It exports CSV, PNG, SVG, provenance JSON, research ZIP files and chart recipes.
 
 **Data transformations** is a separate sidebar workspace sharing the same
 session datasets. Select an operator first, then one or two operand datasets;

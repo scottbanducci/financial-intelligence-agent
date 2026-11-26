@@ -4,7 +4,7 @@ ROOT=Path(__file__).resolve().parents[1]
 class CatalogUIContract(unittest.TestCase):
     def test_source_tabs_and_no_endpoint_forms(self):
         text=(ROOT/"src/financial_intelligence_agent/live/studio.py").read_text()
-        self.assertIn('["FRED","NY Fed","FDIC',text)
+        self.assertIn('st.tabs(["FRED","NY Fed"])',text)
         for old in ('"FRED + NY Fed rates"','"Primary dealers","Other NY Fed APIs"',
                     "Curated publisher series","studio_fred_key"):
             self.assertNotIn(old,text)
@@ -45,7 +45,6 @@ class CatalogUIContract(unittest.TestCase):
         self.assertIn("render_dataset_table(results",app)
         self.assertIn("render_dataset_table(found_releases",app)
         self.assertIn("render_dataset_table(summary",studio)
-        self.assertIn("render_dataset_table([",app)
         self.assertIn("format_func=lambda key:f\"{ws[key]['descriptor'].label}",studio)
         self.assertNotIn("'[:220]",studio)
 

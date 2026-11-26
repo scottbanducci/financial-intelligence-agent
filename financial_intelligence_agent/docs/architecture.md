@@ -3,8 +3,7 @@
 ## Definition vs experimental build
 
 The target is a large extensible financial analytical toolset, used by LLMs
-only through deterministic, auditable operators, across FRED, New York Fed,
-FFIEC and other provider series. This branch is a fixed historical demo and
+only through deterministic, auditable operators, across FRED and New York Fed series. This branch is a fixed historical demo and
 an increasingly reusable library. It is NOT a live production integration.
 
 ## Four passes, verifiable in Git history
@@ -12,8 +11,7 @@ an increasingly reusable library. It is NOT a live production integration.
 1. Provider-independent observation Series and 48 deterministic operators,
    grouped into 22 unary transformations, 15 rolling statistics and 11
    cross-series calculations. Strict unit/frequency checks and no implicit fill.
-2. FRED/ALFRED vintage JSON, mapped NY Fed JSON, FFIEC bulk tabular and CSV
-   parsers. ML registry with 13 regression, 7 classification and 4
+2. FRED/ALFRED vintage JSON and mapped NY Fed JSON parsers. ML registry with 13 regression, 7 classification and 4
    unsupervised algorithms; chronological evaluation and baselines.
 3. Dark-themed six-page Streamlit UI: command center, funding desk,
    operator lab, model lab, analyst agent and data catalog. Full CI suite.
@@ -55,8 +53,6 @@ be presented as live or current data.
 FRED observations: https://fred.stlouisfed.org/docs/api/fred/series_observations.html
 
 New York Fed APIs: https://markets.newyorkfed.org/static/docs/markets-api.html
-
-FFIEC bulk downloads: https://cdr.ffiec.gov/public/pws/downloadbulkdata.aspx
 
 Databricks Apps Streamlit: https://docs.databricks.com/aws/en/dev-tools/databricks-apps/tutorial-streamlit
 
